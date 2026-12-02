@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, user-scalable=no, shrink-to-fit=yes">
+    <title>Penguin Ferry</title>
+    <!-- SDK YouTube Playables: phải nạp trước mọi code của game. Ngoài YouTube, game vẫn chạy khi không nạp được. -->
+    <script src="https://www.youtube.com/game_api/v1"></script>
+    <style>
+      html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #62CFE2; }
+      #unity-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; background: #62CFE2; touch-action: none; outline: none; }
+      #unity-loading-bar { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); display: none; text-align: center;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-weight: 700; color: #0B3A5B; }
+      #unity-loading-text { font-size: 22px; letter-spacing: 1px; margin-bottom: 12px; }
+      #unity-progress-bar-empty { width: 180px; height: 14px; border: 3px solid #0B3A5B; border-radius: 10px; background: #F4FAFC; overflow: hidden; }
+      #unity-progress-bar-full { width: 0%; height: 100%; background: #FFC928; transition: width 0.15s; }
+      #unity-warning { position: fixed; left: 50%; top: 5%; transform: translateX(-50%); display: none; font-family: sans-serif; }
+    </style>
+  </head>
+  <body>
+    <canvas id="unity-canvas" tabindex="-1"></canvas>
+    <div id="unity-loading-bar">
+      <div id="unity-loading-text">Loading</div>
+      <div id="unity-progress-bar-empty"><div id="unity-progress-bar-full"></div></div>
+    </div>
+    <div id="unity-warning"></div>
+    <script>
+      // Trang tối giản cho YouTube Playables: canvas phủ kín khung, độ nét tối đa 2 (đỡ nặng trên màn hình rất nét).
+      // Đường dẫn tương đối, không gọi ra ngoài.
+      var canvas = document.querySelector("#unity-canvas");
+      var loadingBar = document.querySelector("#unity-loading-bar");
+
+      function unityShowBanner(msg, type) {
+        var banner = document.querySelector("#unity-warning");
+        var div = document.createElement("div");
+        div.textContent = msg;
+        div.style.padding = "10px";
+        div.style.background = type == "error" ? "#E5484D" : "#FFC928";
+        banner.appendChild(div);
+        banner.style.display = "block";
+        if (type != "error") setTimeout(function () {
+          banner.removeChild(div);
+          banner.style.display = banner.children.length ? "block" : "none";
+        }, 5000);
+      }
+
+      var buildUrl = "Build";
+      var config = {
+        arguments: [],
+        dataUrl: buildUrl + "/Playables.data",
+        frameworkUrl: buildUrl + "/Playables.framework.js",
+        codeUrl: buildUrl + "/Playables.wasm",
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: "DefaultCompany",
+        productName: "PenguinClon",
+        productVersion: "0.1.0",
+        showBanner: unityShowBanner,
+        devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+      };
+
+      // YouTube: firstFrameReady khi màn tải đã hiện; gameReady (đúng một lần) khi game gọi penguinFerryGameReady,
+      // tức là menu đã vẽ và bấm được. Màn tải được ẩn trước khi báo gameReady.
+      var inPlayables = typeof ytgame !== "undefined" && ytgame.IN_PLAYABLES_ENV === true;
+      var firstFrameSent = false, readySent = false;
+      window.penguinFerryGameReady = function () {
+        loadingBar.style.display = "none";
+        if (readySent) return;
+        readySent = true;
+        if (inPlayables) {
+          if (!firstFrameSent) { firstFrameSent = true; ytgame.game.firstFrameReady(); }
+          ytgame.game.gameReady();
+        }
+      };
+
+      loadingBar.style.display = "block";
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () {
+          if (inPlayables && !firstFrameSent) { firstFrameSent = true; ytgame.game.firstFrameReady(); }
+        });
+      });
+      var script = document.createElement("script");
+      script.src = buildUrl + "/Playables.loader.js";
+      script.onload = function () {
+        createUnityInstance(canvas, config, function (progress) {
+          document.querySelector("#unity-progress-bar-full").style.width = 100 * progress + "%";
+        }).then(function () {
+          // Màn tải giữ nguyên tới khi game gọi penguinFerryGameReady (đã đọc dữ liệu lưu, menu đã vẽ)
+        }).catch(function (message) {
+          unityShowBanner(String(message), "error");
+        });
+      };
+      document.body.appendChild(script);
+    </script>
+  </body>
+</html>
